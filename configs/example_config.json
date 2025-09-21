@@ -1,0 +1,93 @@
+{
+  "tables": [
+    {
+      "name": "users",
+      "num_rows": 100,
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "constraints": {
+            "unique": true,
+            "nullable": false
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "constraints": {
+            "length": {
+              "min": 3,
+              "max": 50
+            },
+            "nullable": false
+          }
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "constraints": {
+            "format": "email",
+            "nullable": false
+          }
+        },
+        {
+          "name": "signup_date",
+          "type": "date",
+          "constraints": {
+            "nullable": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "products",
+      "num_rows": 50,
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "constraints": {
+            "unique": true,
+            "nullable": false
+          }
+        },
+        {
+          "name": "product_name",
+          "type": "string",
+          "constraints": {
+            "length": {
+              "min": 3,
+              "max": 100
+            },
+            "nullable": false
+          }
+        },
+        {
+          "name": "price",
+          "type": "float",
+          "constraints": {
+            "min": 0.01,
+            "nullable": false
+          }
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "constraints": {
+            "length": {
+              "min": 3,
+              "max": 50
+            },
+            "nullable": true
+          }
+        }
+      ]
+    }
+  ],
+  "output": {
+    "format": "csv",
+    "path": "./output"
+  },
+  "seed": 42
+}

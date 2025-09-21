@@ -1,0 +1,126 @@
+Synthetic Data Generator - Project Overview
+========================================
+
+Purpose
+-------
+This project generates synthetic datasets from a JSON configuration file. It is useful for testing, demos, and tooling where you need realistic-looking data without using real user information.
+
+High-level flow
+---------------
+- The program reads a configuration JSON (example: `configs/example_config.json`).
+- For each table in the config it builds a set of field "generators" that produce values.
+- It runs the generators row-by-row to assemble table data.
+- The table is saved to disk (CSV or JSON) in the configured output directory.
+
+Repository layout (important files)
+----------------------------------
+- `configs/example_config.json` - example configuration that defines tables, fields and constraints.
+- `src/synth_gen.py` - the orchestrator: loads config, sets random seeds, creates generators, writes output files.
+- `src/generators/factory.py` - converts a field config into a Python callable that produces values.
+- `src/generators/builtin.py` - built-in generator implementations (integer, float, string, date, choice, sequence, gaussian, etc.).
+- `src/generators/__init__.py` - package exports.
+- `src/config_loader.py` - config loading and validation helpers.
+- `tests/` - unit tests that exercise the factory and generator orchestration.
+
+Understanding the configuration
+-------------------------------
+The config is a JSON object with these top-level keys:
+
+- `tables`: an array of table definitions. Each table has:
+  - `name`: table name (used for file name)
+  - `num_rows`: how many rows to generate
+  - `fields`: array of field definitions
+
+- `output`: output settings (example: `{"format": "csv", "path": "./output"}`)
+- `seed`: optional integer to seed the RNGs for reproducible outputs
+
+Field definition example (from `example_config.json`):
+
+{
+  "name": "price",
+  "type": "float",
+  "constraints": {
+    "min": 0.01,
+    "nullable": false
+  }
+}
+
+Supported field `type` values (built-ins)
+-----------------------------------------
+- `integer`: random integers; supports `constraints.min` and `constraints.max`.
+- `float`: random floating-point numbers; supports `constraints.min` and `constraints.max`.
+- `string`: random strings; supports `constraints.length` (object with `min` and `max`) and `constraints.format` (for example `"email"`).
+- `date`: random dates between `start_date` and `end_date` (provided in constraints or at top-level).
+- `choice`: picks randomly from a list (`choices` property).
+- `sequence`: increasing integer sequence (useful for IDs).
+- `gaussian`: normally distributed floats with `mean` and `std`.
+- `fk`: foreign-key: specify `ref` as `"table.column"` to pick a value from another table's column.
+
+How generators work
+-------------------
+The factory (`GeneratorFactory.create`) reads a field definition and returns a *callable* (an object or function you can call with `()`), which produces a single value each time it is invoked. During row generation the orchestrator calls each generator for every row.
+
+Example: generating rows for a single table
+------------------------------------------
+1. The orchestrator loads all field definitions for the table.
+2. For each field the factory returns a generator callable.
+3. For each of `num_rows` iterations it calls each generator and appends the returned value to a list for that column.
+4. After all rows are produced it builds a pandas DataFrame and writes it to disk.
+
+Notes about foreign keys and generation order
+--------------------------------------------
+- If a field uses `type: "fk"` and references another table, the referenced table must be generated earlier in the config (appear above the referencing table). The fk generator randomly picks an existing value from the referenced column.
+- If you need strict referential integrity (including uniqueness constraints), consider generating referenced tables first using `sequence` or explicit unique generators.
+
+Running the project (Windows PowerShell)
+---------------------------------------
+1. Install dependencies (inside a virtual environment recommended):
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+2. Generate data from the example config:
+
+```powershell
+$env:PYTHONPATH='d:\synthetic\synth-data-generator\src'
+python -c "from src.synth_gen import SyntheticDataGenerator; SyntheticDataGenerator('configs/example_config.json').generate()"
+```
+
+3. Run the tests:
+
+```powershell
+$env:PYTHONPATH='d:\synthetic\synth-data-generator\src'
+python -m unittest discover -v
+```
+
+Where output files are written
+-----------------------------
+Output files are written to the path configured in `configs/example_config.json` (`output.path`). By default the example uses `./output`, which will be created in the repository root when you generate data.
+
+Extending the project (common tasks)
+-----------------------------------
+- Add a new generator type:
+  1. Implement a new class or callable in `src/generators/builtin.py`.
+  2. Update `src/generators/factory.py` to handle the new `type` and construct the generator, reading any required parameters from the field definition.
+
+- Enforce uniqueness for a field:
+  - Use `sequence` for simple increasing unique IDs, or
+  - Add logic in the factory to create a generator that tracks generated values and retries to avoid duplicates (careful with performance for large datasets).
+
+- Add nullability or null-rate support:
+  - Wrap a generator in a small function that occasionally returns `None` according to a `nullable` or `null_rate` constraint.
+
+Troubleshooting tips
+--------------------
+- If imports fail when running tests or the generator, set `PYTHONPATH` to include the `src` directory (examples above show this).
+- If a foreign-key generator returns `None`, check generation order: referenced table should already have values.
+- For reproducible data across runs, set the top-level `seed` in the config. The project seeds both Python's `random` and NumPy's RNGs.
+
+Where to go next
+-----------------
+- Implement stricter schema validation using `jsonschema` or similar (the package is in `requirements.txt`).
+- Add more realistic built-in generators (names, addresses, email patterns) using small dictionaries or external data sources.
+- Add a small CLI wrapper script so users can run the generator like `python -m synthgen --config configs/example_config.json`.
+
+If anything is unclear or you'd like me to add a new generator type or enforce uniqueness/nullability for your config, tell me which feature to add and I'll implement it.
